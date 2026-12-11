@@ -43,6 +43,13 @@
 
 #define MODER_OFFSET (0x00UL)
 
+/* SPI ADDRESSES */
+
+#define APB2_OFFSET (0x00010000UL)
+
+#define SPI1_OFFSET (0x3000UL)
+
+
 
 /* BASE ADDRESSES */
 
@@ -51,6 +58,13 @@
 #define RCC_BASE (AHB1_BASE + RCC_OFFSET)
 
 #define GPIOB_BASE (AHB1_BASE + GPIOB_OFFSET)
+
+
+/* SPI BASE ADDRESSES */
+
+#define APB2_BASE (PERIPH_BASE + APB2_OFFSET)
+
+
 
 
 
@@ -65,6 +79,60 @@
 
 int main(void)
 {
+
+	/*SPI NOTES
+	 * BIDIMODE - Bit15 - 1
+	 *
+	 * Setting up SPI in master mode according to the data sheet
+	 * 1. Select baud rate with BR[2:0] bits
+	 * 2. Set CPOL and CPHA
+	 * 3. Set DFF for the frame format
+	 * 4. Configure LSBFIRST to determine if LSB or MSB is first
+	 * 5. Set the NSS pin to low or high
+	 * 6. Set the FRF bit to select the TI protocol
+	 * 7. MSTR and SPE bits must be set
+	 *
+	 * Transmit Sequence
+	 * Transmit sequence begins when a byte is written in the Tx buffer
+	 * TXE flag is set on the transfer of data to the shift reg and an interrupt is generated if the TXEIE bit in SPI_CR2 is set
+	 *
+	 *
+	 * Receive Sequence
+	 * When data transfer is complete
+	 * 	The data in the shift reg is transfered to the RX Buffer and the RXNE flag is set
+	 * 	An interrupt is generated if RXNEIE is set in SPI_CR2 reg
+	 *
+	 * 	At the last sampling clock edge, the RXNE bit is set, a cope of the data is moved to the RX buffer. When SPI_DR is read, it returns a copy of the data byte
+	 * 	Reading the SPI_DR reg clears the RXNE bit
+	 *
+	 * 	TXE flag should be 1 before any attempt to write to the Tx buffer is made
+	 *
+	 * 	BIDIMODE in SPI_CR1 should be 1 so that full duplex bidirectional is active
+	 * 	BIDIOE should be 1 when transmitting and 0 when receiving
+	 *
+	 * 	TXE flag (Tx buffer empty) is set when the data is transferred from the Tx buffer to the shift reg. Indicates that the internal Tx buffer is ready to be loaded with the next data.
+	 * 	Interrupt on TXEIE occurs during this. TXE bit is cleared by writing to the SPI_DR reg
+	 *
+	 * 	For TXE sequencing, essentially
+	 * 	1. Data to transfer is stored in the Tx buffer
+	 * 	2. Send data to the shift reg
+	 * 	3. Set TXE high
+	 * 	4. Wait for ack
+	 * 	5. Set TXE low
+	 *
+	 *
+	 * 	For Handling transmission
+	 * 	1. Transfer shift reg to Rx buffer
+	 * 	2. Read from SPI_DR reg
+	 * 	3. RXNEIE bit set high
+	 * 	4. Read from SPI_DR
+	 *
+	 *This procedure must be followed
+	 *1. Enable SPI by setting SPE bit to 1
+	 *2. Write the first data item to be transmitted into the SPI_DR reg (Clears TXE)
+	 *3. Wait  until TXE = 1 and write the second data item. Then wait until RXNE = 1 and read SPI_DR to get the first item (Clears RXNE)
+	 *
+	 * */
 
     /*ENABLE CLOCK ACCESS TO GPIO PORT B*/
     AHB1EN_BASE |= (1U << 1); //Toggles bit 1 high
